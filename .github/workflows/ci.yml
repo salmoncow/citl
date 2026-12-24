@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
       - run: npm ci
       - run: npm run test:rules
 
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
       - run: npm ci
       - run: npm ci --prefix functions
       - run: npm run test:functions
