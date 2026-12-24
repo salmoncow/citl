@@ -42,8 +42,8 @@ fields are the exact strings used in branch protection status checks:
 
 - `Type Check` — `npm run typecheck`
 - `Unit Tests` — `npm run test`
-- `Firestore Rules Tests` — `npm run test:rules` (needs the Firestore emulator via Java/Temurin 21)
-- `Cloud Functions Tests` — `npm run test:functions` (installs `functions/` deps; Java/Temurin 21)
+- `Firestore Rules Tests` — `npm run test:rules` (needs the Firestore emulator via Java/Temurin 25)
+- `Cloud Functions Tests` — `npm run test:functions` (installs `functions/` deps; Java/Temurin 25)
 - `Build` — `npm run build` + `npm --prefix functions run build`, exercising the production
   rollup/terser path and the Functions `tsc` build
 - `Infrastructure Lint` — `cfn-lint infra/aws/*.yaml` (pinned version) and `scripts/check-aws-tags.py` (standard tags; ADR-015). AWS stacks are
