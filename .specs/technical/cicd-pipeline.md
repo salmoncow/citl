@@ -72,9 +72,9 @@ Deploy steps, in order:
 
 1. Build the app (`npm run build`) with all `VITE_` values injected from GitHub secrets/vars.
 2. Deploy `firestore:rules`, `firestore:indexes`, and `functions` via the Firebase CLI
-   (`npx firebase deploy --only firestore:rules,firestore:indexes,functions`), authenticated with
-   `GOOGLE_APPLICATION_CREDENTIALS` pointing at the service-account JSON written to a temp file.
-3. Deploy Firebase Hosting to the `live` channel via `FirebaseExtended/action-hosting-deploy@v0.11.0`.
+   (`npx firebase deploy --only firestore:rules,firestore:indexes,functions`), signed in keylessly
+   as `github-actions-deploy` (see [Keyless Deploy Setup](#keyless-deploy-setup)).
+3. Deploy Firebase Hosting to the live site with `npx firebase deploy --only hosting`.
 
 `firebase-tools` is in `devDependencies` so `npx firebase` resolves from the local install after
 `npm ci` — no download on every run.
@@ -95,6 +95,8 @@ Functions are NOT deployed in preview; those changes only go live on production.
 summary, so the job needs only `contents: read`. The hosting `predeploy` hook runs
 `scripts/check-app-check-debug.js`, which fails the deploy if any workflow injects an App Check
 debug token or the build contains one. Triggers on PR open, synchronize, and reopen.
+It signs in as the hosting-only `github-actions-preview` identity, never the production
+deploy account, because this job runs the PR's own code.
 Preview builds set `VITE_PREVIEW_SITE=true` (the "official site is citl.club" bar) and
 responses carry `X-Robots-Tag: noindex`. On PR close, a `take-down` job disables the
 site (`firebase hosting:disable`) when no other non-dependabot PR is open; it shares the
@@ -104,14 +106,90 @@ See [`.github/workflows/deploy-preview.yml`](../../.github/workflows/deploy-prev
 
 ---
 
-## Firebase Service Account IAM Setup
+## Keyless Deploy Setup
 
-The production deploy service account (`FIREBASE_SERVICE_ACCOUNT`) does more than deploy
-Hosting: `deploy-production.yml` deploys Firestore rules **and indexes** **and Cloud Functions**.
-A Functions deploy pulls in additional Google Cloud surfaces (Cloud Functions / Cloud Run,
-Artifact Registry, the default compute service account, and the Cloud Billing API on the CI
-project) that the two-role least-privilege set previously documented here
-(`firebasehosting.admin` + `firebaserulesadmin`) does **not** cover.
+CI holds no Google credentials (ADR-016). Each deploy job requests a GitHub OIDC token
+(`permissions: id-token: write`) and `google-github-actions/auth` exchanges it, through
+Workload Identity Federation, for a ~1 h token of one service account:
+
+| Pool (`projects/590948706466/locations/global/workloadIdentityPools/…`) | Accepts | Impersonates | Roles |
+|---|---|---|---|
+| `github-prod` | `deploy-production.yml@refs/heads/main` in repo id `216702367` | `github-actions-deploy@citl-baed2` | Full deploy set (below) |
+| `github-preview` | `pull_request` runs of `deploy-preview.yml` in repo id `216702367` | `github-actions-preview@citl-baed2` | `firebasehosting.admin`, `cloudfunctions.viewer`, `run.viewer` |
+
+Firebase Hosting IAM is project-wide, so the preview account can release to any Hosting
+site in the project, but it cannot touch Functions, Firestore rules or data, or secrets.
+
+### One-time setup (owner, before the workflow change merges)
+
+```bash
+PROJECT=citl-baed2
+NUM=590948706466
+REPO_ID=216702367   # gh api repos/salmoncow/citl --jq .id
+ISSUER=https://token.actions.githubusercontent.com
+MAP="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.workflow_ref=assertion.workflow_ref,attribute.event_name=assertion.event_name"
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project=$PROJECT
+
+# Production pool -> existing deploy account
+gcloud iam workload-identity-pools create github-prod --project=$PROJECT --location=global \
+  --display-name="GitHub production deploy"
+gcloud iam workload-identity-pools providers create-oidc github --project=$PROJECT \
+  --location=global --workload-identity-pool=github-prod --issuer-uri=$ISSUER \
+  --attribute-mapping="$MAP" \
+  --attribute-condition="assertion.repository_id == '$REPO_ID' && assertion.workflow_ref == 'salmoncow/citl/.github/workflows/deploy-production.yml@refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding \
+  github-actions-deploy@$PROJECT.iam.gserviceaccount.com --project=$PROJECT \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/github-prod/*"
+
+# Preview pool -> new hosting-only account
+gcloud iam service-accounts create github-actions-preview --project=$PROJECT \
+  --display-name="GitHub Actions PR preview (Hosting only)"
+for ROLE in roles/firebasehosting.admin roles/cloudfunctions.viewer roles/run.viewer; do
+  gcloud projects add-iam-policy-binding $PROJECT --condition=None \
+    --member=serviceAccount:github-actions-preview@$PROJECT.iam.gserviceaccount.com --role=$ROLE
+done
+gcloud iam workload-identity-pools create github-preview --project=$PROJECT --location=global \
+  --display-name="GitHub PR preview"
+gcloud iam workload-identity-pools providers create-oidc github --project=$PROJECT \
+  --location=global --workload-identity-pool=github-preview --issuer-uri=$ISSUER \
+  --attribute-mapping="$MAP" \
+  --attribute-condition="assertion.repository_id == '$REPO_ID' && assertion.event_name == 'pull_request' && assertion.workflow_ref.startsWith('salmoncow/citl/.github/workflows/deploy-preview.yml@')"
+gcloud iam service-accounts add-iam-policy-binding \
+  github-actions-preview@$PROJECT.iam.gserviceaccount.com --project=$PROJECT \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/github-preview/*"
+```
+
+New IAM bindings can take a few minutes to apply. If the preview deploy fails with
+`Permission '…' denied`, grant the read-only role that holds that permission to
+`github-actions-preview` and re-run; record it in the table above.
+
+### Rollout order
+
+1. Run the setup above. The old key keeps working, so nothing breaks yet.
+2. Re-run the PR's **Build & Deploy (Preview Site)** job: it proves the preview pool.
+3. Merge. Confirm the next **Deploy to Firebase Hosting (Production)** run is green. If it
+   fails, the key still exists: revert the PR, fix, and retry.
+4. Retire the key only after that green run:
+   ```bash
+   gcloud iam service-accounts keys list --managed-by=user \
+     --iam-account=github-actions-deploy@citl-baed2.iam.gserviceaccount.com
+   gcloud iam service-accounts keys delete KEY_ID \
+     --iam-account=github-actions-deploy@citl-baed2.iam.gserviceaccount.com
+   ```
+   Then delete the GitHub secret `FIREBASE_SERVICE_ACCOUNT` (Settings → Secrets and variables
+   → Actions).
+
+### Production deploy account roles
+
+`github-actions-deploy` does more than deploy Hosting: it deploys Firestore rules **and
+indexes** **and Cloud Functions**. A Functions deploy pulls in additional Google Cloud surfaces
+(Cloud Functions / Cloud Run, Artifact Registry, the default compute service account, and the
+Cloud Billing API on the CI project) that the two-role set previously documented here
+(`firebasehosting.admin` + `firebaserulesadmin`) does **not** cover. It also holds
+`roles/secretmanager.viewer` and `roles/cloudscheduler.admin` (added for spec 011).
 
 The exact role set and the first-Functions-deploy IAM gotchas are not duplicated in-repo. Follow
 the **`firebase-deploy-runbook`** global skill, which documents the IAM propagation for the
@@ -125,11 +203,11 @@ Functions.
 
 Navigate to: `GitHub repo → Settings → Secrets and variables → Actions`
 
-**Secrets** (sensitive — not visible after saving):
+**Secrets** (sensitive — not visible after saving). No Google credentials: deploys are keyless
+([Keyless Deploy Setup](#keyless-deploy-setup)).
 
 | Secret Name | Value |
 |-------------|-------|
-| `FIREBASE_SERVICE_ACCOUNT` | Full JSON content of `github-actions-sa.json` |
 | `VITE_FIREBASE_API_KEY` | From Firebase console → Project Settings → Your apps |
 | `VITE_FIREBASE_AUTH_DOMAIN` | `citl-baed2.firebaseapp.com` |
 | `VITE_FIREBASE_STORAGE_BUCKET` | `citl-baed2.firebasestorage.app` |
@@ -271,7 +349,7 @@ Firebase console → Hosting → Release history → select previous release →
 - [x] DNS cutover complete and validated
 - [x] Firebase service account created with least-privilege IAM roles
 - [x] All `VITE_FIREBASE_*` secrets added to GitHub
-- [x] `FIREBASE_SERVICE_ACCOUNT` secret added to GitHub
+- [ ] Keyless deploys: WIF pools set up, keyless prod deploy green, `FIREBASE_SERVICE_ACCOUNT` key and secret deleted (ADR-016)
 - [x] `firebase-tools` added to `devDependencies` in `package.json`
 - [x] `.github/workflows/ci.yml` created
 - [x] `.github/workflows/deploy-production.yml` created
@@ -287,7 +365,7 @@ Firebase console → Hosting → Release history → select previous release →
 
 ## References
 
-- [FirebaseExtended/action-hosting-deploy](https://github.com/FirebaseExtended/action-hosting-deploy)
+- [google-github-actions/auth](https://github.com/google-github-actions/auth) — keyless (WIF) sign-in
 - [GitHub Actions Documentation](https://docs.github.com/en/actions)
 - [Dependabot version update options](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)
 - [.specs/technical/firebase-deployment.md](./firebase-deployment.md) — Hosting config

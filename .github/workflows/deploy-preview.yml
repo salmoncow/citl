@@ -30,6 +30,7 @@ jobs:
     if: github.event.action != 'closed' && github.actor != 'dependabot[bot]'
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,15 +61,20 @@ jobs:
           # deploy:preview:site refuses a build without it.
           VITE_PREVIEW_SITE: 'true'
 
-      - name: Write service account credentials
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+      # Keyless sign-in as the hosting-only preview identity (ADR-016).
+      # This job runs the PR's own code, so it never gets the production
+      # deploy account: the `github-preview` pool maps only to
+      # github-actions-preview, which can deploy Hosting and read
+      # Functions/Run metadata, and nothing else (no Firestore rules or
+      # data, Functions, or secrets). Fork PRs get no OIDC token at all.
+      - name: Authenticate to Google Cloud (keyless, preview identity)
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/590948706466/locations/global/workloadIdentityPools/github-preview/providers/github
+          service_account: github-actions-preview@citl-baed2.iam.gserviceaccount.com
 
       - name: Deploy to the citl-preview Hosting site
         run: npm run deploy:preview:site
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
 
       - name: Preview URL
         run: |
@@ -84,6 +90,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      id-token: write
     steps:
       - name: Count other open PRs that deploy previews
         id: open
@@ -105,14 +112,13 @@ jobs:
       - run: npm ci
         if: steps.open.outputs.count == '0'
 
-      - name: Write service account credentials
+      - name: Authenticate to Google Cloud (keyless, preview identity)
         if: steps.open.outputs.count == '0'
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/590948706466/locations/global/workloadIdentityPools/github-preview/providers/github
+          service_account: github-actions-preview@citl-baed2.iam.gserviceaccount.com
 
       - name: Stop serving citl-preview.web.app
         if: steps.open.outputs.count == '0'
         run: npx firebase hosting:disable --site citl-preview --project citl-baed2 --force
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

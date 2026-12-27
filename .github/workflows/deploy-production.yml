@@ -25,6 +25,11 @@ jobs:
     # Manual dispatch always deploys; the CI-triggered path deploys only
     # on success.
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # id-token: write lets the job request a GitHub OIDC token, which
+    # Google exchanges for short-lived credentials (no stored key).
+    permissions:
+      contents: read
+      id-token: write
     steps:
       # Deploy the exact commit that passed CI. On manual dispatch this
       # is empty and checkout falls back to the default branch HEAD.
@@ -52,18 +57,25 @@ jobs:
           # League requests (specs 009/010): off until the repository variable is "true".
           VITE_LEAGUE_REQUESTS: ${{ vars.VITE_LEAGUE_REQUESTS }}
 
-      - name: Write service account credentials
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > /tmp/sa.json
+      # Keyless sign-in (ADR-016): Workload Identity Federation exchanges
+      # this job's GitHub OIDC token for a ~1 h token of the deploy
+      # service account. The `github-prod` pool accepts only tokens whose
+      # workflow_ref is this file on refs/heads/main, so a pull request
+      # (or a branch run of this workflow) cannot obtain it. The action
+      # writes a credentials file and sets GOOGLE_APPLICATION_CREDENTIALS
+      # for the steps below. Runs after npm ci/build so no dependency
+      # install script ever sees the credentials.
+      - name: Authenticate to Google Cloud (keyless)
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/590948706466/locations/global/workloadIdentityPools/github-prod/providers/github
+          service_account: github-actions-deploy@citl-baed2.iam.gserviceaccount.com
 
       - name: Deploy Firestore rules + indexes and Cloud Functions
         run: npx firebase deploy --only firestore:rules,firestore:indexes,functions --project citl-baed2 --force
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/sa.json
 
+      # The Firebase CLI deploys the live site directly (it replaced
+      # FirebaseExtended/action-hosting-deploy, which needs a JSON key).
+      # The hosting predeploy hooks in firebase.json still run.
       - name: Deploy to Firebase Hosting (live)
-        uses: FirebaseExtended/action-hosting-deploy@v0.12.0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: citl-baed2
-          channelId: live
+        run: npx firebase deploy --only hosting --project citl-baed2 --message "${{ github.event.workflow_run.head_sha || github.sha }}"
