@@ -184,7 +184,7 @@ See [.specs/technical/firestore-schema.md](./technical/firestore-schema.md) for 
 - **Unit** (`src/**/*.test.ts`, Vitest): scoring engine, score service, schedule/yardage/markdown utils, UI helpers.
 - **Firestore rules** (`tests/rules/`, `@firebase/rules-unit-testing` on the emulator): 150 cases covering the RBAC allow/deny matrix, member profiles, member league requests, and the review queue.
 - **Infrastructure** (`infra/aws/*.yaml`): every CloudFormation template is linted (`cfn-lint`) and tag-checked (`scripts/check-aws-tags.py`) in CI.
-- **Cloud Functions** (`tests/functions/`, emulator): 115 cases covering `setUserRole`, `onUserCreate`, `setAccountStatus`, `deleteAccount`, `teamProposal`, `reviewRequest`, `captainHandoff`, roster checks and publishing, and the league team backfill.
+- **Cloud Functions** (`tests/functions/`, emulator): 115 cases covering `setUserRole`, `ensureUserDoc`, `setAccountStatus`, `deleteAccount`, `teamProposal`, `reviewRequest`, `captainHandoff`, roster checks and publishing, and the league team backfill.
 
 **Coverage posture**: business logic (scoring engine, score service) and security surfaces
 (rules, functions, auth-adjacent utilities) are the priority for test coverage. The UI and
@@ -363,7 +363,7 @@ Reference implementation and rationale: spec 006 (DD-3, DD-13).
   - Firestore (NoSQL, `us-central1` region, production mode)
   - Hosting (SPA rewrite, security headers, cache rules)
   - Auth (Google, email link; role-based custom claims; optional member accounts)
-  - Cloud Functions (TypeScript, Node 22, us-central1 — RBAC role-writer + auth trigger; `setAccountStatus` + `deleteAccount`, justified in spec 008 DD-1)
+  - Cloud Functions (TypeScript, Node 24, us-central1 — RBAC role-writer + auth trigger; `setAccountStatus` + `deleteAccount`, justified in spec 008 DD-1)
   - App Check (reCAPTCHA Enterprise, Score-based, one key with domain verification ON): enforced in prod on Cloud Functions callables in code (`enforceAppCheck: !isEmulator`, relaxed under FUNCTIONS_EMULATOR) and on Firestore and Authentication via the Firebase Console enforcement toggles (App Check → APIs; service-level, not `firestore.rules`). PR previews deploy to the dedicated `citl-preview` Hosting site, whose fixed hostname is on the key's allowlist. **No App Check debug token in any built bundle or workflow**: the client reads one only under the Vite dev server, and `scripts/check-app-check-debug.js` (CI build job + hosting predeploy) fails otherwise. Read `VITE_*` vars with dot access only (bracket access inlines the whole env object)
 - **SDK**: `firebase` npm package (installed; imported as ES modules); `firebase-admin` + `firebase-functions` in `functions/` package
 
@@ -523,7 +523,8 @@ unlock Cloud Functions, which the RBAC role-writer pattern requires.
 - AWS (ADR-015): SES spend has its own budget alert at $1/mo, defined in
   `infra/aws/ses.yaml`. Route 53 is a fixed $0.50/mo per hosted zone.
 
-**Justified functions**: `setUserRole` + `onUserCreate` (spec 002);
+**Justified functions**: `setUserRole` + `ensureUserDoc` (spec 002; `ensureUserDoc` replaced
+the 1st-gen `onUserCreate` auth trigger in 2026-12, because Gen 1 has no Node 24 runtime);
 `setAccountStatus` + `deleteAccount` (spec 008 DD-1: client-unwritable status with an
 atomic audit entry, and a delete cascade over docs clients cannot delete; a few calls per
 month); `teamProposal` (spec 009 DD-2: roster checks over a list, which rules can't

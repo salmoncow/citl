@@ -2,7 +2,7 @@
  * Firestore rules: users/{uid}
  *
  * Matrix: {owner, admin, user, anon} × {read self, read other, create
- * (denied for all clients — onUserCreate seeds server-side), update
+ * (denied for all clients — ensureUserDoc seeds server-side), update
  * timestamps (the only allowed self-write), update identity fields
  * (must deny — client-mutable identity enables impersonation in the
  * admin Users tab), update role (must deny for every role since it
@@ -70,7 +70,7 @@ describe('users/{uid} read', () => {
   });
 });
 
-describe('users/{uid} create (denied for all clients — onUserCreate seeds server-side)', () => {
+describe('users/{uid} create (denied for all clients — ensureUserDoc seeds server-side)', () => {
   it('user CANNOT create own doc even without role field', async () => {
     const db = asNoRole(env, USER_UID);
     await assertFails(

@@ -6,7 +6,7 @@
   "type": "module",
   "main": "lib/index.js",
   "engines": {
-    "node": "22"
+    "node": "24"
   },
   "scripts": {
     "build": "tsc",
@@ -26,7 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "firebase-functions-test": "^4.0.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

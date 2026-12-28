@@ -73,9 +73,9 @@ updates:
         update-types: [minor, patch]
     ignore:
       # @types/node must track the DEPLOYED runtime major, which is
-      # nodejs22 (firebase.json runtime + functions engines.node), not
-      # the newest release and not .nvmrc's 24. Bumping the types alone
-      # would let Node 23+ APIs typecheck and build, then throw in
+      # nodejs24 (firebase.json runtime + functions engines.node), not
+      # the newest release. Bumping the types alone
+      # would let Node 25+ APIs typecheck and build, then throw in
       # production — no CI job can catch that, since types are never
       # executed. Bump this only alongside a deliberate runtime change.
       - dependency-name: '@types/node'

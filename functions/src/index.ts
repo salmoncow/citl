@@ -1,7 +1,7 @@
 /**
  * CITL Cloud Functions entry point.
  *
- * Re-exports the callables + auth trigger used by the RBAC system
+ * Re-exports the callables used by the RBAC system
  * (spec 002), member accounts (spec 008), team proposals (spec 009), and
  * coordinator review and captain handoff (spec 010), and email
  * notifications (spec 011).
@@ -10,7 +10,7 @@
  */
 
 export { setUserRole } from './setUserRole.js';
-export { onUserCreate } from './onUserCreate.js';
+export { ensureUserDoc } from './ensureUserDoc.js';
 export { setAccountStatus } from './setAccountStatus.js';
 export { deleteAccount } from './deleteAccount.js';
 export { teamProposal } from './teamProposal.js';

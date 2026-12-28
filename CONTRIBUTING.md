@@ -23,7 +23,7 @@ start an empty Firestore — every view that reads scorecards, standings, or
 announcements will render blank.
 
 `npm run dev`, `dev:seeded`, and `emulators` install and build `functions/`
-automatically (via `ensure:functions`) so the emulated `onUserCreate`/`setUserRole`
+automatically (via `ensure:functions`) so the emulated `ensureUserDoc`/`setUserRole`
 functions work on a fresh checkout — no manual `npm --prefix functions` step needed.
 
 To get a realistic dataset (2024 season in progress + 2025 season complete, four

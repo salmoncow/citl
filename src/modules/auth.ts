@@ -26,6 +26,13 @@
  *   - onUserDoc(cb) republishes the same users/{uid} snapshot (status
  *     for the account gate, mirror existence for profile completion),
  *     so there is still exactly one listener.
+ *
+ * First sign-in:
+ *   When the first snapshot shows no mirror, AuthModule calls the
+ *   ensureUserDoc callable once (services/user-seed-service.ts, lazy),
+ *   which seeds users/{uid} and the role claim. The listener then sees
+ *   the new doc. A refused call (a deleted account) leaves the mirror
+ *   missing, and /account shows its orphan panel.
  */
 
 import { auth, db } from '@/firebase-config';
@@ -47,6 +54,7 @@ export class AuthModule {
   private readonly _userRepo: UserRepository;
   private _snapshotUnsub: Unsubscribe | null = null;
   private _lastRoleChangedAtMs: number | null = null;
+  private _seedRequested = false;
   private _internalAuthUnsub: () => void;
   private _userDocState: UserDocState = { uid: null, loaded: false, doc: null };
   private readonly _userDocListeners = new Set<(state: UserDocState) => void>();
@@ -145,7 +153,10 @@ export class AuthModule {
   private _setupSnapshot(uid: string): void {
     this._snapshotUnsub = onSnapshot(doc(db, 'users', uid), async (snap) => {
       this._emitUserDoc({ uid, loaded: true, doc: snap.exists() ? (snap.data() as UserDoc) : null });
-      if (!snap.exists()) return;
+      if (!snap.exists()) {
+        this._requestSeed();
+        return;
+      }
       const ts = snap.data()?.['roleChangedAt'];
       const tsMs = (ts && typeof ts.toMillis === 'function') ? (ts.toMillis() as number) : null;
 
@@ -171,6 +182,16 @@ export class AuthModule {
     });
   }
 
+  private _requestSeed(): void {
+    if (this._seedRequested) return;
+    this._seedRequested = true;
+    void import('@/services/user-seed-service')
+      .then(async ({ ensureUserDoc }) => {
+        if (await ensureUserDoc()) await refreshRole();
+      })
+      .catch((e: unknown) => console.warn('[AuthModule] ensureUserDoc failed:', e));
+  }
+
   private _emitUserDoc(state: UserDocState): void {
     this._userDocState = state;
     for (const cb of this._userDocListeners) cb(state);
@@ -182,5 +203,6 @@ export class AuthModule {
       this._snapshotUnsub = null;
     }
     this._lastRoleChangedAtMs = null;
+    this._seedRequested = false;
   }
 }

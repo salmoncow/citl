@@ -220,11 +220,11 @@ for a specific reason rather than as general noise reduction. Minor and patch bu
 |---------|----------|-----|----------|
 | `typescript` | root | `typescript-eslint` caps its `typescript` peer at `<6.1.0` in every published release | #262 |
 | `firebase-admin` | both | `firebase-functions-test` caps its `firebase-admin` peer at `^13` | #261 |
-| `@types/node` | `/functions` | must track the deployed `nodejs22` runtime, not the newest release | — |
+| `@types/node` | `/functions` | must track the deployed `nodejs24` runtime, not the newest release | — |
 
 The `@types/node` case is the one worth internalising: bumping type definitions past the runtime
 is invisible to CI. Types only widen what the compiler accepts and are never executed, so Node
-23+ APIs would typecheck, build, pass every job, and then throw in production. Bump it only
+25+ APIs would typecheck, build, pass every job, and then throw in production. Bump it only
 alongside a deliberate change to `firebase.json`'s `runtime` and `functions/package.json`'s
 `engines.node`.
 

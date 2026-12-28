@@ -152,8 +152,8 @@ async function restoreOtherMirrors() {
 // ── Seed: users ─────────────────────────────────────────────────────────────
 
 async function seedUser(u) {
-  // Pre-write the mirror so onUserCreate's `if (existing.exists) return;`
-  // guard short-circuits — eliminates the race between trigger and seed.
+  // Pre-write the mirror so ensureUserDoc's exists check short-circuits
+  // when a seeded user first signs in.
   await db.doc(`users/${u.uid}`).set({
     uid: u.uid,
     email: u.email,

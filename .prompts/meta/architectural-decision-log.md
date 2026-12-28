@@ -474,7 +474,10 @@ last-owner guard, rate-limits at 20 calls/hour/owner, and orders the
 auth claim write *before* the queued Firestore writes inside one TX
 so a partial failure fails closed for revocations (see feature spec
 §VI Design Decisions for the full failure-mode analysis). An
-`onUserCreate` auth trigger seeds users/{uid} on first sign-in. A CLI
+`onUserCreate` auth trigger seeds users/{uid} on first sign-in
+(*amended 2026-12: replaced by the `ensureUserDoc` callable, which the
+client calls when its mirror is missing; Gen 1 functions have no Node 24
+runtime, and the Gen 2 alternative needs Identity Platform*). A CLI
 (`scripts/set-role.js`) provides bootstrap (first owner) and
 recovery (lockout) paths; day-to-day promote/demote happens through
 an in-app role dropdown rendered for owner only on the Admin Portal
@@ -711,6 +714,8 @@ verified adult account, a profile, and a trustworthy account status to build on.
   the atomic audit entry
 - **Blocking `beforeUserCreated` function**: rejected — requires the Identity Platform
   upgrade (MAU billing); the async `onUserCreate` stays and the client waits for the mirror
+  (2026-12: still rejected when Gen 1 `onUserCreate` had to go for Node 24; the
+  `ensureUserDoc` callable took its place, and the client still waits for the mirror)
 - **Apple sign-in**: rejected on cost (above)
 - **Microsoft sign-in**: dropped by the owner (above); re-adding it is an Entra ID
   registration plus a provider branch
