@@ -129,8 +129,8 @@ service cloud.firestore {
     }
 
     // ── users/{uid} — RBAC mirror ───────────────────────────────────────────
-    // Written server-side by the onUserCreate trigger and the setUserRole
-    // callable / scripts/set-role.js CLI. Clients may read their own doc
+    // Written server-side by the ensureUserDoc and setUserRole callables
+    // and the scripts/set-role.js CLI. Clients may read their own doc
     // and (for owner/admin) read the list.
     //
     // Client writes are locked to the single legitimate flow: the
@@ -140,7 +140,7 @@ service cloud.firestore {
     // admin Users tab, the exact UI used to grant roles.
     match /users/{uid} {
       allow read:   if isSelf(uid) || isOwnerOrAdmin();
-      // onUserCreate seeds the doc server-side (Admin SDK bypasses rules);
+      // ensureUserDoc seeds the doc server-side (Admin SDK bypasses rules);
       // there is no legitimate client create path.
       allow create: if false;
       // Self-update may touch only session timestamps.

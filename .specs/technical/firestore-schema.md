@@ -30,7 +30,7 @@ Cache is invalidated on every write. No exceptions are thrown across module boun
 
 ### `users/{uid}` — RBAC mirror
 
-Document ID: Firebase Auth `uid`. Seeded server-side by the `onUserCreate` trigger and
+Document ID: Firebase Auth `uid`. Seeded server-side by the `ensureUserDoc` callable (on first sign-in) and
 mutated by the `setUserRole` callable / `scripts/set-role.js` CLI (both use the Admin SDK,
 which bypasses rules).
 
@@ -41,11 +41,11 @@ which bypasses rules).
 | `displayName` | `string \| null` | Server-managed identity mirror |
 | `photoURL` | `string \| null` | Server-managed identity mirror |
 | `role` | `'owner' \| 'admin' \| 'user'` | Server-managed; the source of truth for role checks is the `request.auth.token.role` custom claim, which this doc mirrors |
-| `createdAt` | `Timestamp` | Set by `onUserCreate` |
+| `createdAt` | `Timestamp` | Set by `ensureUserDoc` |
 | `updatedAt` | `Timestamp` | Bumped on any server or self-update |
 | `lastSignInAt` | `Timestamp \| null` | Self-updated on sign-in via `touchLastSignIn` |
 | `roleChangedAt` | `Timestamp` | Set when `setUserRole` changes the role |
-| `status` | `'active' \| 'deactivated'` | Spec 008. Server-only (`setAccountStatus`); seeded `'active'` by `onUserCreate`. **Missing means active** (no backfill) |
+| `status` | `'active' \| 'deactivated'` | Spec 008. Server-only (`setAccountStatus`); seeded `'active'` by `ensureUserDoc`. **Missing means active** (no backfill) |
 | `deactivatedAt` | `Timestamp \| null` | Spec 008. Set on deactivate, `null` on reactivate |
 | `statusChangedAt` | `Timestamp` | Spec 008. Set on every status change |
 

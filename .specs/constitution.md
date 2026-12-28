@@ -184,7 +184,7 @@ See [.specs/technical/firestore-schema.md](./technical/firestore-schema.md) for 
 - **Unit** (`src/**/*.test.ts`, Vitest): scoring engine, score service, schedule/yardage/markdown utils, UI helpers.
 - **Firestore rules** (`tests/rules/`, `@firebase/rules-unit-testing` on the emulator): 150 cases covering the RBAC allow/deny matrix, member profiles, member league requests, and the review queue.
 - **Infrastructure** (`infra/aws/*.yaml`): every CloudFormation template is linted (`cfn-lint`) and tag-checked (`scripts/check-aws-tags.py`) in CI.
-- **Cloud Functions** (`tests/functions/`, emulator): 115 cases covering `setUserRole`, `onUserCreate`, `setAccountStatus`, `deleteAccount`, `teamProposal`, `reviewRequest`, `captainHandoff`, roster checks and publishing, and the league team backfill.
+- **Cloud Functions** (`tests/functions/`, emulator): 115 cases covering `setUserRole`, `ensureUserDoc`, `setAccountStatus`, `deleteAccount`, `teamProposal`, `reviewRequest`, `captainHandoff`, roster checks and publishing, and the league team backfill.
 
 **Coverage posture**: business logic (scoring engine, score service) and security surfaces
 (rules, functions, auth-adjacent utilities) are the priority for test coverage. The UI and
@@ -523,7 +523,8 @@ unlock Cloud Functions, which the RBAC role-writer pattern requires.
 - AWS (ADR-015): SES spend has its own budget alert at $1/mo, defined in
   `infra/aws/ses.yaml`. Route 53 is a fixed $0.50/mo per hosted zone.
 
-**Justified functions**: `setUserRole` + `onUserCreate` (spec 002);
+**Justified functions**: `setUserRole` + `ensureUserDoc` (spec 002; `ensureUserDoc` replaced
+the 1st-gen `onUserCreate` auth trigger in 2026-12, because Gen 1 has no Node 24 runtime);
 `setAccountStatus` + `deleteAccount` (spec 008 DD-1: client-unwritable status with an
 atomic audit entry, and a delete cascade over docs clients cannot delete; a few calls per
 month); `teamProposal` (spec 009 DD-2: roster checks over a list, which rules can't

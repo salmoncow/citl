@@ -8,7 +8,7 @@
  *   - observeSelf: real-time listener on the current user's doc, used
  *     to detect roleChangedAt bumps and force token refresh
  *   - touchLastSignIn: self-update of lastSignInAt on each session
- *     start (skipped on first sign-in to let onUserCreate seed the doc
+ *     start (skipped on first sign-in to let ensureUserDoc seed the doc
  *     with role + custom claims).
  *
  * Never writes identity or role fields. Firestore rules restrict client
@@ -79,9 +79,9 @@ export class UserRepository {
 
   /**
    * Update lastSignInAt on the user's mirror doc. Skipped if the doc
-   * doesn't exist yet — onUserCreate races with this on first sign-in
-   * and is idempotent (no-ops if the doc already exists), so beating
-   * it would cause role + custom claims to never be written.
+   * doesn't exist yet — ensureUserDoc seeds it on first sign-in and
+   * is idempotent (no-ops if the doc already exists), so beating it
+   * would cause role + custom claims to never be written.
    *
    * Errors are swallowed: sign-in must never fail because of a mirror
    * update.
