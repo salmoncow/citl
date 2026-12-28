@@ -363,7 +363,7 @@ Reference implementation and rationale: spec 006 (DD-3, DD-13).
   - Firestore (NoSQL, `us-central1` region, production mode)
   - Hosting (SPA rewrite, security headers, cache rules)
   - Auth (Google, email link; role-based custom claims; optional member accounts)
-  - Cloud Functions (TypeScript, Node 24, us-central1 — RBAC role-writer + auth trigger; `setAccountStatus` + `deleteAccount`, justified in spec 008 DD-1)
+  - Cloud Functions (TypeScript, Node 22, us-central1 — RBAC role-writer + auth trigger; `setAccountStatus` + `deleteAccount`, justified in spec 008 DD-1)
   - App Check (reCAPTCHA Enterprise, Score-based, one key with domain verification ON): enforced in prod on Cloud Functions callables in code (`enforceAppCheck: !isEmulator`, relaxed under FUNCTIONS_EMULATOR) and on Firestore and Authentication via the Firebase Console enforcement toggles (App Check → APIs; service-level, not `firestore.rules`). PR previews deploy to the dedicated `citl-preview` Hosting site, whose fixed hostname is on the key's allowlist. **No App Check debug token in any built bundle or workflow**: the client reads one only under the Vite dev server, and `scripts/check-app-check-debug.js` (CI build job + hosting predeploy) fails otherwise. Read `VITE_*` vars with dot access only (bracket access inlines the whole env object)
 - **SDK**: `firebase` npm package (installed; imported as ES modules); `firebase-admin` + `firebase-functions` in `functions/` package
 
