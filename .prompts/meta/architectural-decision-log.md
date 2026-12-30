@@ -926,6 +926,65 @@ platform the site depends on at runtime, with resources that must stay reproduci
 
 ---
 
+### ADR-016: Keyless CI Deploys, Separate Preview Identity
+
+**Date**: 2026-12-27
+**Status**: Accepted
+**Domains Affected**: Security, Deployment
+
+**Context**
+
+Both deploy workflows authenticated with one long-lived JSON key for
+`github-actions-deploy@citl-baed2` (GitHub secret `FIREBASE_SERVICE_ACCOUNT`). That account
+deploys Functions, Firestore rules and indexes, and reads Secret Manager. The preview
+workflow runs on `pull_request`, i.e. it executes the PR's own code (`npm ci`, build,
+scripts) with that key in reach. The 2027 pre-season review rated this P1.
+
+**Decision**
+
+1. **No service-account keys in CI.** Workflows sign in with GitHub OIDC through Google
+   Workload Identity Federation (`google-github-actions/auth`, SHA-pinned) and get ~1 h
+   credentials. The `FIREBASE_SERVICE_ACCOUNT` secret and the account's keys are deleted
+   once a keyless production deploy has succeeded.
+2. **Two pools, two identities.** Pool `github-prod` accepts only tokens from this
+   repository (by numeric `repository_id`) whose `workflow_ref` is
+   `deploy-production.yml@refs/heads/main`; it may impersonate `github-actions-deploy`.
+   Pool `github-preview` accepts only `pull_request` runs of `deploy-preview.yml`; it may
+   impersonate `github-actions-preview`, which holds Firebase Hosting Admin plus read-only
+   Cloud Functions and Cloud Run viewer (needed to resolve the `/unsubscribe` rewrite).
+3. **Production Hosting deploys with the Firebase CLI**, replacing
+   `FirebaseExtended/action-hosting-deploy`, which requires a JSON key.
+
+**Rationale**
+
+- §III.2: nothing long-lived to leak or rotate; a PR can no longer reach Functions,
+  rules, Firestore data or secrets.
+- Conditions on `workflow_ref` rather than branch name: a PR that edits
+  `deploy-production.yml` runs it at `refs/pull/N/merge`, which the prod pool rejects.
+- `repository_id` instead of the name survives a rename and can't be claimed by a
+  re-created repository of the same name.
+
+**Alternatives Considered**
+
+- **Keep the key, previews on a second key**: rejected; still long-lived secrets
+- **GitHub environment with required reviewers**: rejected for now; adds a manual click
+  to every deploy for a single-maintainer project
+- **One pool with per-account attribute bindings**: rejected; two pools keep each
+  account's trust rule in one readable attribute condition
+
+**Consequences**
+
+- Residual risk: Firebase Hosting IAM is project-wide, so the preview identity can
+  still release to any Hosting site of `citl-baed2`, including citl.club. Releases are
+  visible in Hosting history and can be rolled back; only repository writers can open
+  non-fork PRs, and fork PRs get no OIDC token.
+- Requires (owner ops): the one-time Google Cloud setup in
+  `.specs/technical/cicd-pipeline.md` → Keyless Deploy Setup, done before the PR merges
+
+**Review Date**: 2027-04-01
+
+---
+
 ## How AI Agents Should Use This Log
 
 1. **Before implementing a new feature**: Check if a relevant decision exists that constrains
