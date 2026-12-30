@@ -4,7 +4,7 @@
  * mode="complete"     first sign-in: name, phone, email topics (checked,
  *                     spec 011 AC-3), terms and 18+ boxes.
  *                     Submit stays disabled until the users/{uid} mirror
- *                     exists (onUserCreate is async; rules require it).
+ *                     exists (ensureUserDoc is async; rules require it).
  * mode="edit"         name and phone.
  * mode="accept-terms" terms re-acceptance after a TERMS_VERSION bump.
  *

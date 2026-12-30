@@ -14,7 +14,8 @@
  *
  * In complete mode, if the users/{uid} mirror is still missing after
  * ORPHAN_GRACE_MS, either a previous delete stopped part-way (mirror
- * gone, Auth user left) or onUserCreate never ran. A delete-only panel
+ * gone, Auth user left; ensureUserDoc refuses to reseed it) or the
+ * ensureUserDoc call failed. A delete-only panel
  * lets a member finish or start over. Owners/admins can't self-delete
  * (DD-7), so they get a notice to ask an owner instead.
  *

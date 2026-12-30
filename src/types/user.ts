@@ -25,7 +25,7 @@ export function accountStatusOf(doc: Pick<UserDoc, 'status'> | null | undefined)
 
 /**
  * Shape of a `users/{uid}` document. The `role` field is server-managed
- * (written by onUserCreate or setUserRole — never by the client SDK).
+ * (written by ensureUserDoc or setUserRole — never by the client SDK).
  */
 export interface UserDoc {
   uid: string;

@@ -67,14 +67,8 @@ export async function loadSetUserRole() {
   return mod.setUserRole;
 }
 
-export async function loadOnUserCreate() {
-  const mod = await import('../../functions/src/onUserCreate.js');
-  return mod.onUserCreate;
-}
-
-export async function loadHandleUserCreated() {
-  const mod = await import('../../functions/src/onUserCreate.js');
-  return mod.handleUserCreated;
+export async function loadEnsureUserDoc() {
+  return import('../../functions/src/ensureUserDoc.js');
 }
 
 export async function loadSetAccountStatus() {

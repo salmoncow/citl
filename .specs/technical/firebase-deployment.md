@@ -169,6 +169,7 @@ Bindings in place / required:
 | `reviewrequest` | `reviewRequest` (spec 010) | **Run once after the spec 010 deploy** |
 | `captainhandoff` | `captainHandoff` (spec 010) | **Run once after the spec 010 deploy** |
 | `unsubscribe` | `unsubscribe` (spec 011, HTTP via the `/unsubscribe` rewrite) | **Run once after the spec 011 deploy** |
+| `ensureuserdoc` | `ensureUserDoc` (replaced `onUserCreate`, Node 24 move) | **Run once before merging; deploy it from the branch first** |
 
 Without the binding, browser calls fail with a CORS / 403 error.
 

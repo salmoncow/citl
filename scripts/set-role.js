@@ -166,7 +166,7 @@ async function setRoleCommand(email, newRole) {
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else {
-      // Defensive: should normally exist (onUserCreate seeds it). Seed
+      // Defensive: should normally exist (ensureUserDoc seeds it). Seed
       // here if it's missing so the mirror+claim stay in sync.
       tx.set(userRef, {
         uid: user.uid,
