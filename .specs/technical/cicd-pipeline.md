@@ -120,7 +120,7 @@ Workload Identity Federation, for a ~1 h token of one service account:
 Firebase Hosting IAM is project-wide, so the preview account can release to any Hosting
 site in the project, but it cannot touch Functions, Firestore rules or data, or secrets.
 
-### One-time setup (owner, before the workflow change merges)
+### One-time setup (completed 2026-12-30; kept for rebuilding)
 
 ```bash
 PROJECT=citl-baed2
@@ -166,21 +166,16 @@ New IAM bindings can take a few minutes to apply. If the preview deploy fails wi
 `Permission '…' denied`, grant the read-only role that holds that permission to
 `github-actions-preview` and re-run; record it in the table above.
 
-### Rollout order
+### Rollout status
 
-1. Run the setup above. The old key keeps working, so nothing breaks yet.
-2. Re-run the PR's **Build & Deploy (Preview Site)** job: it proves the preview pool.
-3. Merge. Confirm the next **Deploy to Firebase Hosting (Production)** run is green. If it
-   fails, the key still exists: revert the PR, fix, and retry.
-4. Retire the key only after that green run:
-   ```bash
-   gcloud iam service-accounts keys list --managed-by=user \
-     --iam-account=github-actions-deploy@citl-baed2.iam.gserviceaccount.com
-   gcloud iam service-accounts keys delete KEY_ID \
-     --iam-account=github-actions-deploy@citl-baed2.iam.gserviceaccount.com
-   ```
-   Then delete the GitHub secret `FIREBASE_SERVICE_ACCOUNT` (Settings → Secrets and variables
-   → Actions).
+Completed 2026-12-30: the setup above was run, the preview and production deploys both passed
+with keyless sign-in (#440), and the old `github-actions-deploy` key and the GitHub secret
+`FIREBASE_SERVICE_ACCOUNT` were deleted.
+
+Reverting #440 no longer restores deploys, because the old workflows need that key and secret.
+If sign-in breaks, fix the pool, provider condition or IAM binding instead. Changing the
+repository owner or name, or renaming a deploy workflow file, breaks the provider's
+`workflow_ref` condition; update the condition in the same change.
 
 ### Production deploy account roles
 
@@ -349,7 +344,7 @@ Firebase console → Hosting → Release history → select previous release →
 - [x] DNS cutover complete and validated
 - [x] Firebase service account created with least-privilege IAM roles
 - [x] All `VITE_FIREBASE_*` secrets added to GitHub
-- [ ] Keyless deploys: WIF pools set up, keyless prod deploy green, `FIREBASE_SERVICE_ACCOUNT` key and secret deleted (ADR-016)
+- [x] Keyless deploys: WIF pools set up, keyless prod deploy green, `FIREBASE_SERVICE_ACCOUNT` key and secret deleted (ADR-016)
 - [x] `firebase-tools` added to `devDependencies` in `package.json`
 - [x] `.github/workflows/ci.yml` created
 - [x] `.github/workflows/deploy-production.yml` created

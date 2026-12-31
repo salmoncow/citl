@@ -944,8 +944,8 @@ scripts) with that key in reach. The 2027 pre-season review rated this P1.
 
 1. **No service-account keys in CI.** Workflows sign in with GitHub OIDC through Google
    Workload Identity Federation (`google-github-actions/auth`, SHA-pinned) and get ~1 h
-   credentials. The `FIREBASE_SERVICE_ACCOUNT` secret and the account's keys are deleted
-   once a keyless production deploy has succeeded.
+   credentials. The `FIREBASE_SERVICE_ACCOUNT` secret and the account's key were deleted
+   on 2026-12-30, after the first keyless production deploy succeeded.
 2. **Two pools, two identities.** Pool `github-prod` accepts only tokens from this
    repository (by numeric `repository_id`) whose `workflow_ref` is
    `deploy-production.yml@refs/heads/main`; it may impersonate `github-actions-deploy`.
@@ -978,8 +978,8 @@ scripts) with that key in reach. The 2027 pre-season review rated this P1.
   still release to any Hosting site of `citl-baed2`, including citl.club. Releases are
   visible in Hosting history and can be rolled back; only repository writers can open
   non-fork PRs, and fork PRs get no OIDC token.
-- Requires (owner ops): the one-time Google Cloud setup in
-  `.specs/technical/cicd-pipeline.md` → Keyless Deploy Setup, done before the PR merges
+- Owner ops: the one-time Google Cloud setup in `.specs/technical/cicd-pipeline.md` →
+  Keyless Deploy Setup, completed 2026-12-30
 
 **Review Date**: 2027-04-01
 
