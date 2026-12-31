@@ -57,7 +57,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^6.0.1",
     "dompurify": "^3.5.2",
